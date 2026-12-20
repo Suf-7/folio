@@ -1,0 +1,5 @@
+Weekly sync
+
+Ship the sharing flow.
+Keep import limited to txt, md, and docx.
+Ask Jordan to review the editor.

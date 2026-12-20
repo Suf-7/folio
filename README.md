@@ -1,36 +1,78 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Folio
 
-## Getting Started
+Folio is a lightweight collaborative document editor inspired by Google Docs. Teams can create drafts, format them in the browser, import a file, and share a document with another user.
 
-First, run the development server:
+**Live demo:** [https://assessment-1-brown.vercel.app](https://assessment-1-brown.vercel.app)
+
+**Source:** [https://github.com/Suf-7/folio](https://github.com/Suf-7/folio)
+
+## What you can do
+
+- Create, rename, edit, save, and reopen documents
+- Format text with bold, italic, underline, headings, and lists
+- Import a `.txt`, `.md`, or `.docx` file as a new editable document
+- Share a document as viewer or editor
+- See owned documents separately from documents shared with you
+
+Unsupported file types are rejected in the UI. Uploads must be 2 MB or smaller.
+
+## Demo accounts
+
+| Name | Email | Password |
+| --- | --- | --- |
+| Avery Chen | avery.chen@ajaia.test | folio-demo |
+| Jordan Lee | jordan.lee@ajaia.test | folio-demo |
+| Sam Rivera | sam.rivera@ajaia.test | folio-demo |
+
+Avery owns **Q1 planning notes** and has already shared it with Jordan as an editor. Jordan owns **Editor critique** and has shared it with Avery as a viewer. Sam starts with no shared documents, which makes it easy to try a fresh share.
+
+Sample import files live in `public/samples/`.
+
+## Local setup
+
+Requirements: Node.js 22.13 or newer. Local persistence uses Node's built-in SQLite module.
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Useful commands:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm test
+npm run build
+npm start
+```
 
-## Learn More
+Local data is stored in `data/folio.db`. Delete that file to reset the seeded workspace.
 
-To learn more about Next.js, take a look at the following resources:
+## Environment
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Variable | Purpose |
+| --- | --- |
+| `SESSION_SECRET` | Signs login cookies. Set a long random value in production. |
+| `DATABASE_URL` | Optional Postgres URL. If omitted, Folio uses local SQLite. |
+| `FOLIO_DB_PATH` | Optional SQLite path, used mainly by tests. |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Tests
 
-## Deploy on Vercel
+`npm test` runs unit and persistence tests for access rules, validation, file import, and sharing.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Deployment
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+The live demo is deployed on Vercel and stores data in Postgres.
+
+To deploy another copy:
+
+1. Provision Postgres and set `DATABASE_URL`.
+2. Set `SESSION_SECRET`.
+3. Deploy the Next.js app.
+
+If `DATABASE_URL` is not set, the production server falls back to SQLite. That is fine for a persistent Node host, but not for serverless platforms with an ephemeral disk.
+
+## Architecture
+
+See [ARCHITECTURE.md](./ARCHITECTURE.md) for priorities, tradeoffs, and the sharing model.
