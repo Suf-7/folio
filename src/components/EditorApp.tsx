@@ -11,6 +11,15 @@ import type { AccessRole, DocumentRecord, User } from "@/lib/types";
 
 type SaveState = "saved" | "saving" | "unsaved" | "error";
 
+function initials(name: string) {
+  return name
+    .split(" ")
+    .map((part) => part[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+}
+
 export function EditorApp({ documentId }: { documentId: string }) {
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
@@ -48,7 +57,7 @@ export function EditorApp({ documentId }: { documentId: string }) {
     if (saveState === "saving") return "Saving…";
     if (saveState === "unsaved") return "Unsaved changes";
     if (saveState === "error") return "Could not save";
-    return "Saved";
+    return "Saved to Folio";
   }, [saveState]);
 
   async function persist() {
@@ -166,57 +175,54 @@ export function EditorApp({ documentId }: { documentId: string }) {
   }
 
   return (
-    <div className="min-h-screen">
-      <header className="sticky top-0 z-10 border-b border-[var(--line)] bg-[rgba(243,239,230,0.92)] backdrop-blur">
-        <div className="folio-shell flex flex-col gap-3 py-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex min-w-0 flex-1 items-center gap-3">
-              <Link href="/" className="text-sm font-semibold text-[var(--accent)]">
-                Folio
-              </Link>
-              <input
-                value={title}
-                onChange={(event) => rename(event.target.value)}
-                disabled={!canEdit}
-                className="min-w-0 flex-1 bg-transparent text-xl font-semibold outline-none"
-              />
-            </div>
-            <div className="flex flex-wrap items-center gap-2 text-sm">
-              <span className="text-[var(--muted)]">{statusLabel}</span>
-              <span
-                className={`rounded-full px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wide ${
-                  access === "owner"
-                    ? "bg-[#e5f4ee] text-[var(--accent)]"
-                    : "bg-[#f8eadc] text-[var(--shared)]"
-                }`}
-              >
-                {access === "owner" ? "Owned" : access ? `Shared · ${access}` : "…"}
+    <div className="min-h-screen bg-[var(--canvas)]">
+      <header className="sticky top-0 z-10 bg-[var(--surface)]">
+        <div className="flex flex-wrap items-center gap-3 px-4 py-2">
+          <Link href="/" className="docs-logo" title="Folio home">
+            F
+          </Link>
+          <div className="min-w-0 flex-1">
+            <input
+              value={title}
+              onChange={(event) => rename(event.target.value)}
+              disabled={!canEdit}
+              className="w-full max-w-xl bg-transparent text-lg outline-none"
+            />
+            <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--muted)]">
+              <span>{statusLabel}</span>
+              <span className={`badge ${access === "owner" ? "owned" : "shared"}`}>
+                {access === "owner" ? "Owned" : `Shared · ${access}`}
               </span>
-              <button
-                type="button"
-                onClick={() => setShareOpen(true)}
-                className="rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 py-1.5"
-              >
-                Share
-              </button>
-              {access === "owner" ? (
-                <button type="button" onClick={removeDocument} className="px-2 text-[var(--danger)]">
-                  Delete
-                </button>
-              ) : null}
             </div>
           </div>
-          {canEdit && editor ? <Toolbar editor={editor} /> : (
-            <p className="text-sm text-[var(--muted)]">
-              View only. {ownerName} shared this document with {user?.name || "you"}.
-            </p>
-          )}
-          {error ? <p className="text-sm text-[var(--danger)]">{error}</p> : null}
+          <div className="ml-auto flex items-center gap-2">
+            {access === "owner" ? (
+              <button type="button" onClick={removeDocument} className="ghost-btn text-sm">
+                Delete
+              </button>
+            ) : null}
+            <button type="button" onClick={() => setShareOpen(true)} className="share-btn">
+              Share
+            </button>
+            {user ? (
+              <span className="docs-avatar" title={user.name}>
+                {initials(user.name)}
+              </span>
+            ) : null}
+          </div>
         </div>
+        {canEdit && editor ? (
+          <Toolbar editor={editor} />
+        ) : (
+          <p className="border-b border-[var(--line)] px-4 py-2 text-sm text-[var(--muted)]">
+            View only. {ownerName} shared this document with {user?.name || "you"}.
+          </p>
+        )}
+        {error ? <p className="px-4 py-2 text-sm text-[var(--danger)]">{error}</p> : null}
       </header>
 
-      <main className="folio-shell py-8">
-        <article className="folio-card px-6 py-8 sm:px-12">
+      <main>
+        <article className="editor-page">
           <EditorContent editor={editor} />
         </article>
       </main>
@@ -235,25 +241,26 @@ export function EditorApp({ documentId }: { documentId: string }) {
 
 function Toolbar({ editor }: { editor: Editor }) {
   const buttons = [
-    { label: "Bold", active: editor.isActive("bold"), run: () => editor.chain().focus().toggleBold().run() },
-    { label: "Italic", active: editor.isActive("italic"), run: () => editor.chain().focus().toggleItalic().run() },
-    { label: "Underline", active: editor.isActive("underline"), run: () => editor.chain().focus().toggleUnderline().run() },
-    { label: "H1", active: editor.isActive("heading", { level: 1 }), run: () => editor.chain().focus().toggleHeading({ level: 1 }).run() },
-    { label: "H2", active: editor.isActive("heading", { level: 2 }), run: () => editor.chain().focus().toggleHeading({ level: 2 }).run() },
-    { label: "H3", active: editor.isActive("heading", { level: 3 }), run: () => editor.chain().focus().toggleHeading({ level: 3 }).run() },
-    { label: "Bullets", active: editor.isActive("bulletList"), run: () => editor.chain().focus().toggleBulletList().run() },
-    { label: "Numbers", active: editor.isActive("orderedList"), run: () => editor.chain().focus().toggleOrderedList().run() },
+    { label: "B", title: "Bold", active: editor.isActive("bold"), run: () => editor.chain().focus().toggleBold().run() },
+    { label: "I", title: "Italic", active: editor.isActive("italic"), run: () => editor.chain().focus().toggleItalic().run() },
+    { label: "U", title: "Underline", active: editor.isActive("underline"), run: () => editor.chain().focus().toggleUnderline().run() },
+    { label: "H1", title: "Heading 1", active: editor.isActive("heading", { level: 1 }), run: () => editor.chain().focus().toggleHeading({ level: 1 }).run() },
+    { label: "H2", title: "Heading 2", active: editor.isActive("heading", { level: 2 }), run: () => editor.chain().focus().toggleHeading({ level: 2 }).run() },
+    { label: "H3", title: "Heading 3", active: editor.isActive("heading", { level: 3 }), run: () => editor.chain().focus().toggleHeading({ level: 3 }).run() },
+    { label: "• List", title: "Bulleted list", active: editor.isActive("bulletList"), run: () => editor.chain().focus().toggleBulletList().run() },
+    { label: "1. List", title: "Numbered list", active: editor.isActive("orderedList"), run: () => editor.chain().focus().toggleOrderedList().run() },
   ];
 
   return (
-    <div className="flex flex-wrap gap-1">
+    <div className="editor-toolbar">
       {buttons.map((button) => (
         <button
-          key={button.label}
+          key={button.title}
           type="button"
+          title={button.title}
           onClick={button.run}
-          className={`rounded-lg px-2.5 py-1.5 text-sm ${
-            button.active ? "bg-[var(--accent)] text-white" : "bg-[var(--surface)] text-[var(--ink)]"
+          className={`toolbar-btn ${button.active ? "active" : ""} ${
+            button.label === "B" ? "font-bold" : button.label === "I" ? "italic" : button.label === "U" ? "underline" : ""
           }`}
         >
           {button.label}

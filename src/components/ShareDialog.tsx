@@ -80,7 +80,7 @@ export function ShareDialog({
 
   return (
     <div className="fixed inset-0 z-20 flex items-center justify-center bg-[rgba(29,25,20,0.35)] p-4">
-      <div className="folio-card w-full max-w-lg p-6">
+      <div className="folio-card w-full max-w-lg rounded-2xl p-6">
         <div className="flex items-start justify-between gap-4">
           <div>
             <h2 className="text-xl font-semibold">Share document</h2>
@@ -115,7 +115,7 @@ export function ShareDialog({
             <button
               type="submit"
               disabled={pending || !email}
-              className="rounded-xl bg-[var(--accent)] px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
+              className="share-btn disabled:opacity-60"
             >
               Share
             </button>

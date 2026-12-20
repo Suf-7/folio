@@ -13,6 +13,7 @@ Folio is a lightweight collaborative document editor inspired by Google Docs. Te
 - Import a `.txt`, `.md`, or `.docx` file as a new editable document
 - Share a document as viewer or editor
 - See owned documents separately from documents shared with you
+- Create a new account, then sign in with that email and password
 
 Unsupported file types are rejected in the UI. Uploads must be 2 MB or smaller.
 
@@ -25,6 +26,8 @@ Unsupported file types are rejected in the UI. Uploads must be 2 MB or smaller.
 | Sam Rivera | sam.rivera@ajaia.test | folio-demo |
 
 Avery owns **Q1 planning notes** and has already shared it with Jordan as an editor. Jordan owns **Editor critique** and has shared it with Avery as a viewer. Sam starts with no shared documents, which makes it easy to try a fresh share.
+
+You can also open `/signup` to create a new account. New accounts start with an empty workspace and can be shared with by email.
 
 Sample import files live in `public/samples/`.
 
@@ -59,7 +62,7 @@ Local data is stored in `data/folio.db`. Delete that file to reset the seeded wo
 
 ## Tests
 
-`npm test` runs unit and persistence tests for access rules, validation, file import, and sharing.
+`npm test` runs unit and persistence tests for access rules, account registration, validation, file import, and sharing.
 
 ## Deployment
 

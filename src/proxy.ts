@@ -6,14 +6,14 @@ const SESSION_COOKIE = "folio_session";
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const session = request.cookies.get(SESSION_COOKIE)?.value;
-  const isLoginPage = pathname === "/login";
-  const isLoginApi = pathname === "/api/auth/login";
+  const isAuthPage = pathname === "/login" || pathname === "/signup";
+  const isPublicAuthApi = pathname === "/api/auth/login" || pathname === "/api/auth/register";
 
-  if (isLoginApi) {
+  if (isPublicAuthApi) {
     return NextResponse.next();
   }
 
-  if (!session && !isLoginPage) {
+  if (!session && !isAuthPage) {
     if (pathname.startsWith("/api/")) {
       return NextResponse.json({ error: "Sign in required." }, { status: 401 });
     }
@@ -22,7 +22,7 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
-  if (session && isLoginPage) {
+  if (session && isAuthPage) {
     return NextResponse.redirect(new URL("/", request.url));
   }
 

@@ -1,9 +1,10 @@
+import { randomUUID } from "crypto";
 import { cookies } from "next/headers";
-import { queryOne } from "./db";
-import { verifyPassword } from "./password";
+import { query, queryOne } from "./db";
+import { hashPassword, verifyPassword } from "./password";
 import { readSessionToken, SESSION_COOKIE } from "./session";
 import type { User } from "./types";
-import { normalizeEmail } from "./validation";
+import { normalizeEmail, normalizeName, normalizePassword } from "./validation";
 
 type UserRow = {
   id: string;
@@ -34,6 +35,33 @@ export async function authenticate(emailInput: unknown, passwordInput: unknown):
   return { id: user.id, email: user.email, name: user.name };
 }
 
+export async function registerUser(
+  nameInput: unknown,
+  emailInput: unknown,
+  passwordInput: unknown,
+): Promise<User> {
+  const name = normalizeName(nameInput);
+  const email = normalizeEmail(emailInput);
+  const password = normalizePassword(passwordInput);
+  const existing = await findUserByEmail(email);
+  if (existing) {
+    throw new Error("An account with that email already exists.");
+  }
+
+  const user: User = {
+    id: randomUUID(),
+    email,
+    name,
+  };
+  await query("INSERT INTO users (id, email, name, password_hash) VALUES (?, ?, ?, ?)", [
+    user.id,
+    user.email,
+    user.name,
+    hashPassword(password),
+  ]);
+  return user;
+}
+
 export async function getCurrentUser(): Promise<User | null> {
   const cookieStore = await cookies();
   const userId = readSessionToken(cookieStore.get(SESSION_COOKIE)?.value);
@@ -52,6 +80,5 @@ export async function requireUser(): Promise<User> {
 }
 
 export async function listUsersExcept(userId: string): Promise<User[]> {
-  const { query } = await import("./db");
   return query<User>("SELECT id, email, name FROM users WHERE id != ? ORDER BY name", [userId]);
 }

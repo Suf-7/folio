@@ -32,10 +32,37 @@ export function normalizeEmail(value: unknown): string {
     throw new Error("Email must be text.");
   }
   const email = value.trim().toLowerCase();
-  if (!email || !email.includes("@") || email.length > 120) {
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 120) {
     throw new Error("Enter a valid email address.");
   }
   return email;
+}
+
+export function normalizeName(value: unknown): string {
+  if (typeof value !== "string") {
+    throw new Error("Name must be text.");
+  }
+  const name = value.trim().replace(/\s+/g, " ");
+  if (name.length < 2) {
+    throw new Error("Enter your name.");
+  }
+  if (name.length > 80) {
+    throw new Error("Name must be 80 characters or fewer.");
+  }
+  return name;
+}
+
+export function normalizePassword(value: unknown): string {
+  if (typeof value !== "string" || !value) {
+    throw new Error("Enter a password.");
+  }
+  if (value.length < 8) {
+    throw new Error("Password must be at least 8 characters.");
+  }
+  if (value.length > 72) {
+    throw new Error("Password must be 72 characters or fewer.");
+  }
+  return value;
 }
 
 export function parseShareRole(value: unknown): "viewer" | "editor" {

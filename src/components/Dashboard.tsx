@@ -2,25 +2,55 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChangeEvent, useEffect, useMemo, useState } from "react";
+import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import type { DocumentListItem, User } from "@/lib/types";
+
+type Filter = "anyone" | "owned" | "shared";
+
+const TEMPLATES = [
+  {
+    id: "meeting",
+    name: "Meeting notes",
+    title: "Meeting notes",
+    content:
+      "<h1>Meeting notes</h1><p>Date:</p><h2>Attendees</h2><ul><li></li></ul><h2>Decisions</h2><ul><li></li></ul><h2>Next steps</h2><ol><li></li></ol>",
+  },
+  {
+    id: "brief",
+    name: "Project brief",
+    title: "Project brief",
+    content:
+      "<h1>Project brief</h1><h2>Goal</h2><p></p><h2>Scope</h2><ul><li></li></ul><h2>Owners</h2><p></p>",
+  },
+];
 
 function formatDate(value: string) {
   return new Intl.DateTimeFormat("en", {
     month: "short",
     day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
+    year: "numeric",
   }).format(new Date(value));
+}
+
+function initials(name: string) {
+  return name
+    .split(" ")
+    .map((part) => part[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
 }
 
 export function Dashboard() {
   const router = useRouter();
+  const fileInput = useRef<HTMLInputElement>(null);
   const [user, setUser] = useState<User | null>(null);
   const [documents, setDocuments] = useState<DocumentListItem[]>([]);
   const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<Filter>("anyone");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   async function load() {
     const [meResponse, docsResponse] = await Promise.all([
@@ -35,10 +65,12 @@ export function Dashboard() {
     const docs = await docsResponse.json();
     if (!docsResponse.ok) {
       setError(docs.error || "Could not load documents.");
+      setLoading(false);
       return;
     }
     setUser(me.user);
     setDocuments(docs.documents);
+    setLoading(false);
   }
 
   useEffect(() => {
@@ -47,19 +79,26 @@ export function Dashboard() {
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    if (!needle) return documents;
-    return documents.filter((document) =>
-      `${document.title} ${document.preview} ${document.ownerName}`.toLowerCase().includes(needle),
-    );
-  }, [documents, query]);
+    return documents.filter((document) => {
+      const matchesQuery = `${document.title} ${document.preview} ${document.ownerName}`
+        .toLowerCase()
+        .includes(needle);
+      const matchesFilter =
+        filter === "anyone" ||
+        (filter === "owned" && document.access === "owner") ||
+        (filter === "shared" && document.access !== "owner");
+      return matchesQuery && matchesFilter;
+    });
+  }, [documents, query, filter]);
 
-  const owned = filtered.filter((document) => document.access === "owner");
-  const shared = filtered.filter((document) => document.access !== "owner");
-
-  async function createDocument() {
+  async function createDocument(payload?: { title?: string; content?: string }) {
     setBusy(true);
     setError("");
-    const response = await fetch("/api/documents", { method: "POST" });
+    const response = await fetch("/api/documents", {
+      method: "POST",
+      headers: payload ? { "Content-Type": "application/json" } : undefined,
+      body: payload ? JSON.stringify(payload) : undefined,
+    });
     const data = await response.json();
     setBusy(false);
     if (!response.ok) {
@@ -94,112 +133,146 @@ export function Dashboard() {
   }
 
   return (
-    <div className="folio-shell py-8">
-      <header className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[var(--accent)]">Folio</p>
-          <h1 className="mt-1 text-3xl font-semibold">Your documents</h1>
-          <p className="mt-1 text-[var(--muted)]">
-            {user ? `Signed in as ${user.name}` : "Loading workspace…"}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <label className="cursor-pointer rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 py-2.5 text-sm font-medium">
-            Import file
-            <input
-              type="file"
-              accept=".txt,.md,.docx,text/plain,text/markdown,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-              className="hidden"
-              onChange={importFile}
-              disabled={busy}
-            />
-          </label>
-          <button
-            type="button"
-            onClick={createDocument}
-            disabled={busy}
-            className="rounded-xl bg-[var(--accent)] px-4 py-2.5 text-sm font-medium text-white disabled:opacity-60"
-          >
-            New document
-          </button>
-          <button
-            type="button"
-            onClick={logout}
-            className="rounded-xl border border-[var(--line)] px-4 py-2.5 text-sm"
-          >
+    <div className="docs-home">
+      <header className="docs-topbar">
+        <Link href="/" className="docs-brand">
+          <span className="docs-logo">F</span>
+          <span>Folio</span>
+        </Link>
+        <label className="docs-search">
+          <span aria-hidden="true">⌕</span>
+          <input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search"
+          />
+        </label>
+        <div className="docs-user">
+          {user ? (
+            <>
+              <span className="docs-user-name text-sm text-[var(--muted)]">{user.name}</span>
+              <span className="docs-avatar" title={user.name}>
+                {initials(user.name)}
+              </span>
+            </>
+          ) : null}
+          <button type="button" className="ghost-btn text-sm" onClick={logout}>
             Sign out
           </button>
         </div>
       </header>
 
-      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <input
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search documents"
-          className="w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 py-2.5 sm:max-w-sm"
-        />
-        <p className="text-sm text-[var(--muted)]">
-          Import supports <strong>.txt</strong>, <strong>.md</strong>, and <strong>.docx</strong> up to 2 MB.
-        </p>
-      </div>
-
-      {error ? <p className="mb-4 text-sm text-[var(--danger)]">{error}</p> : null}
-
-      <Section title="Owned by you" empty="Create a document or import a file to get started." documents={owned} />
-      <Section
-        title="Shared with you"
-        empty="When a teammate shares a draft, it will show up here."
-        documents={shared}
-      />
-    </div>
-  );
-}
-
-function Section({
-  title,
-  empty,
-  documents,
-}: {
-  title: string;
-  empty: string;
-  documents: DocumentListItem[];
-}) {
-  return (
-    <section className="mb-10">
-      <div className="mb-3 flex items-baseline justify-between">
-        <h2 className="text-lg font-semibold">{title}</h2>
-        <span className="text-sm text-[var(--muted)]">{documents.length}</span>
-      </div>
-      {documents.length === 0 ? (
-        <div className="folio-card px-5 py-8 text-[var(--muted)]">{empty}</div>
-      ) : (
-        <div className="grid gap-3">
-          {documents.map((document) => (
-            <Link key={document.id} href={`/docs/${document.id}`} className="folio-card block px-5 py-4">
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-lg font-medium">{document.title}</h3>
-                <span
-                  className={`rounded-full px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wide ${
-                    document.access === "owner"
-                      ? "bg-[#e5f4ee] text-[var(--accent)]"
-                      : "bg-[#f8eadc] text-[var(--shared)]"
-                  }`}
-                >
-                  {document.access === "owner" ? "Owned" : `Shared · ${document.access}`}
-                </span>
+      <section className="template-band">
+        <div className="folio-shell">
+          <div className="template-head">
+            <h2>Start a new document</h2>
+            <p className="text-sm text-[var(--muted)]">
+              Import .txt, .md, or .docx up to 2 MB
+            </p>
+          </div>
+          <div className="template-row">
+            <button
+              type="button"
+              className="template-card"
+              onClick={() => createDocument()}
+              disabled={busy}
+            >
+              <div className="template-preview">
+                <span className="template-plus">+</span>
               </div>
-              <p className="mt-2 text-sm leading-6 text-[var(--muted)]">
-                {document.preview || "Empty document"}
-              </p>
-              <p className="mt-3 text-xs text-[var(--muted)]">
-                {document.access === "owner" ? "You" : document.ownerName} · Updated {formatDate(document.updatedAt)} by{" "}
-                {document.updatedByName}
-              </p>
-            </Link>
-          ))}
+              <strong>Blank document</strong>
+            </button>
+            <button
+              type="button"
+              className="template-card"
+              onClick={() => fileInput.current?.click()}
+              disabled={busy}
+            >
+              <div className="template-preview px-4 text-center text-sm text-[var(--muted)]">
+                Upload a draft and turn it into an editable Folio document.
+              </div>
+              <strong>Import file</strong>
+              <span>.txt, .md, .docx</span>
+            </button>
+            {TEMPLATES.map((template) => (
+              <button
+                key={template.id}
+                type="button"
+                className="template-card"
+                onClick={() => createDocument({ title: template.title, content: template.content })}
+                disabled={busy}
+              >
+                <div className="template-preview items-start justify-start p-4 text-left text-xs leading-5 text-[var(--muted)]">
+                  {template.name}
+                </div>
+                <strong>{template.name}</strong>
+              </button>
+            ))}
+          </div>
+          <input
+            ref={fileInput}
+            type="file"
+            accept=".txt,.md,.docx,text/plain,text/markdown,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            className="hidden"
+            onChange={importFile}
+            disabled={busy}
+          />
         </div>
-      )}
-    </section>
+      </section>
+
+      <section className="recent-wrap">
+        <div className="folio-shell">
+          <div className="recent-head">
+            <h2>Recent documents</h2>
+            <select
+              className="filter-select"
+              value={filter}
+              onChange={(event) => setFilter(event.target.value as Filter)}
+            >
+              <option value="anyone">Owned by anyone</option>
+              <option value="owned">Owned by me</option>
+              <option value="shared">Shared with me</option>
+            </select>
+          </div>
+
+          {error ? <p className="mb-4 text-sm text-[var(--danger)]">{error}</p> : null}
+
+          {loading ? (
+            <div className="folio-card px-5 py-10 text-[var(--muted)]">Loading documents…</div>
+          ) : filtered.length === 0 ? (
+            <div className="folio-card px-5 py-10 text-[var(--muted)]">
+              {documents.length === 0
+                ? "Create a document or import a file to get started."
+                : "No documents match this search or filter."}
+            </div>
+          ) : (
+            <div className="doc-grid">
+              {filtered.map((document) => (
+                <Link key={document.id} href={`/docs/${document.id}`} className="doc-card">
+                  <div className="doc-thumb">{document.preview || "Empty document"}</div>
+                  <div className="doc-footer">
+                    <span
+                      className={`doc-file-icon ${document.access === "owner" ? "" : "shared"}`}
+                    />
+                    <div className="min-w-0">
+                      <span className="doc-title truncate">{document.title}</span>
+                      <div className="mt-1 flex flex-col gap-1">
+                        <span className={`badge w-fit ${document.access === "owner" ? "owned" : "shared"}`}>
+                          {document.access === "owner" ? "Owned" : `Shared · ${document.access}`}
+                        </span>
+                        <span className="doc-meta">
+                          {document.access === "owner" ? "You" : document.ownerName} ·{" "}
+                          {formatDate(document.updatedAt)}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+    </div>
   );
 }
